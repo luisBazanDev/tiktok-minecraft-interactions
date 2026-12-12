@@ -63,16 +63,15 @@ public final class TikTokLiveConnector {
                     .onDisconnected((client, event) -> scheduleReconnect(client))
                     .onError((client, event) -> {
                         Throwable error = event.getException();
-                        plugin.getLogger().warning(
-                                "TikTok LIVE error: "
-                                        + (error == null ? "unknown connection error" : error.getMessage())
-                        );
+                        String errorType = error == null ? "unknown error" : error.getClass().getSimpleName();
+                        plugin.getLogger().warning("TikTok LIVE reported " + errorType
+                                + "; detailed error text is hidden to protect credentials.");
                     })
                     .build();
 
             connect(liveClient);
-        } catch (RuntimeException exception) {
-            plugin.getLogger().severe("Could not start TikTok LIVE: " + exception.getMessage());
+        } catch (RuntimeException ignored) {
+            plugin.getLogger().severe("Could not initialize the TikTok LIVE client.");
         }
     }
 
@@ -82,7 +81,9 @@ public final class TikTokLiveConnector {
             connecting.set(false);
             if (closed) return;
             if (error != null) {
-                plugin.getLogger().warning("TikTok LIVE connection failed: " + error.getMessage());
+                plugin.getLogger().warning("TikTok LIVE connection failed ("
+                        + error.getClass().getSimpleName()
+                        + "); check the LIVE username and signing configuration.");
                 scheduleReconnect(client);
             } else {
                 liveClient = connectedClient;
