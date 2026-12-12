@@ -1,3 +1,10 @@
-bridge:
-  url: ws://127.0.0.1:4174/api/minecraft/chat
-  token: ''
+restream:
+  client-id: ''
+  client-secret: ''
+  access-token: ''
+  refresh-token: ''
+  expires-at: 0
+
+tiktok:
+  username: ''
+  api-key: ''

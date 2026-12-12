@@ -3,7 +3,4 @@ version: '1.0.0'
 main: dev.luisb.tiktokminecraftinteractions.TikTokMinecraftInteractionsPlugin
 api-version: '26.4'
 description: TikTok chat bridge, Minecraft whitelist registrations, and chat relay.
-libraries:
-  - org.xerial:sqlite-jdbc:3.54.1.0
-  - com.google.code.gson:gson:2.15.0
 

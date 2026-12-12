@@ -17,6 +17,11 @@ public final class WhitelistRepository implements AutoCloseable {
 
     public WhitelistRepository(Path databasePath) throws IOException, SQLException {
         Files.createDirectories(databasePath.getParent());
+        try {
+            Class.forName("org.sqlite.JDBC");
+        } catch (ClassNotFoundException exception) {
+            throw new SQLException("SQLite JDBC driver is missing from the plugin JAR.", exception);
+        }
         this.connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath);
         try (Statement statement = connection.createStatement()) {
             statement.execute("""

@@ -1,51 +1,56 @@
 # TikTok Minecraft Interactions
 
-Plugin PaperMC 26.4 que conecta el chat del proyecto `ejemplo-proyecto-antiguo`
-con Minecraft, registra pares TikTok/Minecraft en SQLite y los añade a la
-whitelist.
+Plugin autónomo para PaperMC 26.4: conecta directamente con Restream Chat y
+TikTok LIVE, guarda las asociaciones en SQLite y administra la whitelist. No
+requiere ejecutar la web ni otros procesos locales.
 
 ## Requisitos
 
 - JDK 25 o superior
 - Servidor Paper 26.4
-- El proyecto Node.js de `ejemplo-proyecto-antiguo` ejecutándose en el mismo
-  host o en una dirección accesible desde Paper
 
-Paper 26.4 aún puede publicar builds alpha. La dependencia usa la última build
-disponible de la API 26.4.
-
-## Compilar
+## Compilar e instalar
 
 ```sh
 ./gradlew build
 ```
 
-El JAR se genera en `build/libs/`. Cópialo a la carpeta `plugins/` del servidor.
+Copia `build/libs/tiktok-minecraft-interactions-1.0.0.jar` a `plugins/` y
+reinicia Paper. El JAR incluye SQLite, Gson y la librería cliente de TikTok.
 
-## Conectar el chat
+## Configuración
 
-1. En `ejemplo-proyecto-antiguo/.env`, configura `MINECRAFT_BRIDGE_TOKEN` con
-   un secreto aleatorio compartido; por ejemplo, genera uno con
-   `openssl rand -hex 32`.
-2. Copia el mismo secreto a `plugins/TikTokMinecraftInteractions/config.yml`,
-   en `bridge.token`. Ajusta `bridge.url` si el proceso Node.js no está en el
-   mismo host que Paper.
-3. Reinicia el servidor Paper y el proceso del proyecto antiguo.
+Edita `plugins/TikTokMinecraftInteractions/config.yml`:
 
-El servidor Node.js acepta conexiones WebSocket autenticadas en
-`/api/minecraft/chat`. Los mensajes de TikTok y Restream se retransmiten como
-texto plano al chat de Minecraft. Solo los comentarios de TikTok pueden
-ejecutar comandos.
+- `tiktok.username`: usuario del LIVE, sin `@`.
+- `tiktok.api-key`: opcional; clave de Euler Stream para el firmador de
+  conexión. TikTok LIVE usa un protocolo no oficial.
+- `restream.client-id` y `restream.client-secret`: credenciales de la app OAuth.
+- `restream.access-token` y `restream.refresh-token`: tokens OAuth existentes.
+  El plugin los refresca y guarda en
+  `plugins/TikTokMinecraftInteractions/restream-tokens.json`.
+- `restream.expires-at`: vencimiento Unix en milisegundos del access token; usa
+  `0` si no se conoce; el plugin lo refresca si hay refresh token y credenciales
+  OAuth.
 
-## Comandos de TikTok
+Si ya tenías una sesión OAuth de Restream, copia sus tokens aquí o copia el
+archivo `restream-tokens.json` a la carpeta del plugin. El plugin no necesita
+iniciar una web para conectar.
 
-- `!registrar nombre` añade el usuario de Minecraft a la whitelist.
-- Volver a usarlo cambia el nombre vinculado y quita de la whitelist el nombre
-  anterior. Un usuario de Minecraft que ya esté vinculado a otra cuenta no se
-  puede reclamar.
+La conexión a TikTok usa una librería no oficial y un servicio de firma externo;
+TikTok puede cambiar su protocolo sin aviso.
 
-Los registros se guardan en `plugins/TikTokMinecraftInteractions/registrations.sqlite`.
-El plugin habilita la whitelist y vuelve a aplicar los registros guardados al
-iniciar. Los comandos se enrutan mediante `ChatCommandRouter` para poder añadir
-otros después.
+## Chat y whitelist
 
+- En TikTok: `!registrar nombre` vincula el usuario de TikTok con el nombre de
+  Minecraft y lo añade a la whitelist.
+- Si vuelve a registrar otro nombre, el anterior se quita de la whitelist.
+- Un nombre de Minecraft vinculado a otra cuenta no se puede reclamar.
+- El primer registro se anuncia en el chat del juego; los registros se anotan
+  en la consola.
+- Los mensajes normales de TikTok y Restream se muestran en Minecraft. Los
+  comandos de TikTok no se retransmiten.
+
+Los datos se guardan en
+`plugins/TikTokMinecraftInteractions/registrations.sqlite`. La whitelist se
+activa y se restaura desde SQLite al iniciar el plugin.

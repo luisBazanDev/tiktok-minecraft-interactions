@@ -1,6 +1,7 @@
 package dev.luisb.tiktokminecraftinteractions;
 
-import dev.luisb.tiktokminecraftinteractions.bridge.ChatBridgeClient;
+import dev.luisb.tiktokminecraftinteractions.bridge.RestreamChatClient;
+import dev.luisb.tiktokminecraftinteractions.bridge.TikTokLiveConnector;
 import dev.luisb.tiktokminecraftinteractions.chat.ChatCommandRouter;
 import dev.luisb.tiktokminecraftinteractions.chat.ChatMessage;
 import dev.luisb.tiktokminecraftinteractions.chat.commands.RegisterCommand;
@@ -17,7 +18,8 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
     private static final Pattern MINECRAFT_USERNAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     private WhitelistRepository whitelistRepository;
-    private ChatBridgeClient chatBridge;
+    private RestreamChatClient restreamChatClient;
+    private TikTokLiveConnector tiktokLiveConnector;
     private ChatCommandRouter commandRouter;
 
     @Override
@@ -38,16 +40,13 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
         }
 
         commandRouter = new ChatCommandRouter(List.of(new RegisterCommand(this, whitelistRepository)));
-        String bridgeUrl = getConfig().getString("bridge.url", "").trim();
-        String bridgeToken = getConfig().getString("bridge.token", "").trim();
-        if (bridgeUrl.isEmpty() || bridgeToken.isEmpty()) {
-            getLogger().warning("Chat bridge is not configured. Set bridge.url and bridge.token in config.yml.");
-            return;
-        }
+        restreamChatClient = new RestreamChatClient(this, this::onIncomingChat);
+        restreamChatClient.connect();
 
-        chatBridge = new ChatBridgeClient(this, bridgeUrl, bridgeToken, this::onIncomingChat);
-        chatBridge.connect();
-        getLogger().info("Plugin enabled; whitelist registrations are stored in SQLite.");
+        tiktokLiveConnector = new TikTokLiveConnector(this, this::onIncomingChat);
+        tiktokLiveConnector.start();
+
+        getLogger().info("Plugin enabled; chat sources connect from the plugin and registrations use SQLite.");
     }
 
     private void onIncomingChat(ChatMessage message) {
@@ -94,7 +93,8 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (chatBridge != null) chatBridge.close();
+        if (restreamChatClient != null) restreamChatClient.close();
+        if (tiktokLiveConnector != null) tiktokLiveConnector.close();
         if (whitelistRepository != null) {
             try {
                 whitelistRepository.close();
