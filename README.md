@@ -25,6 +25,8 @@ Edita `plugins/TikTokMinecraftInteractions/config.yml`:
 - `tiktok.username`: usuario del LIVE, sin `@`.
 - `tiktok.api-key`: opcional; clave de Euler Stream para el firmador de
   conexión. TikTok LIVE usa un protocolo no oficial.
+- Si el LIVE está apagado al iniciar Paper, el plugin espera y comprueba su
+  estado cada minuto; solo abre el chat cuando lo detecta activo.
 - `restream.client-id` y `restream.client-secret`: credenciales de la app OAuth.
 - `restream.access-token` y `restream.refresh-token`: tokens OAuth existentes.
   El plugin los refresca y guarda en

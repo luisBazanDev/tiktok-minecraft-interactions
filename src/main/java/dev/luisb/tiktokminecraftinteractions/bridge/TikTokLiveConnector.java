@@ -12,9 +12,14 @@ public final class TikTokLiveConnector {
     private final TikTokMinecraftInteractionsPlugin plugin;
     private final Consumer<ChatMessage> messageHandler;
     private final AtomicBoolean connecting = new AtomicBoolean();
-    private final AtomicBoolean reconnectScheduled = new AtomicBoolean();
+    private final AtomicBoolean checkingStatus = new AtomicBoolean();
+    private final AtomicBoolean statusCheckScheduled = new AtomicBoolean();
 
+    private volatile String username;
+    private volatile String apiKey;
     private volatile LiveClient liveClient;
+    private volatile boolean connected;
+    private volatile boolean offlineStatusLogged;
     private volatile boolean closed;
 
     public TikTokLiveConnector(
@@ -26,53 +31,100 @@ public final class TikTokLiveConnector {
     }
 
     public void start() {
-        String username = plugin.getConfig().getString("tiktok.username", "").trim().replaceFirst("^@", "");
+        username = plugin.getConfig().getString("tiktok.username", "").trim().replaceFirst("^@", "");
         if (username.isBlank()) {
             plugin.getLogger().warning("TikTok is not configured; set tiktok.username in config.yml.");
             return;
         }
 
-        String apiKey = plugin.getConfig().getString("tiktok.api-key", "").trim();
+        apiKey = plugin.getConfig().getString("tiktok.api-key", "").trim();
+        plugin.getLogger().info("Waiting for TikTok LIVE @" + username + "; checking once per minute.");
+        checkLiveStatus();
+    }
+
+    private void checkLiveStatus() {
+        if (closed || connected || connecting.get() || !checkingStatus.compareAndSet(false, true)) return;
+
+        TikTokLive.isLiveOnlineAsync(username).whenComplete((online, error) -> {
+            checkingStatus.set(false);
+            if (closed) return;
+
+            if (error != null) {
+                plugin.getLogger().warning("Could not check TikTok LIVE status; retrying in one minute.");
+                scheduleStatusCheck();
+                return;
+            }
+
+            if (Boolean.TRUE.equals(online)) {
+                offlineStatusLogged = false;
+                connectToLive();
+            } else {
+                if (!offlineStatusLogged) {
+                    plugin.getLogger().info("TikTok LIVE @" + username
+                            + " is offline; the plugin will keep checking every minute.");
+                    offlineStatusLogged = true;
+                }
+                scheduleStatusCheck();
+            }
+        });
+    }
+
+    private void connectToLive() {
+        if (closed || connecting.get() || connected) return;
         try {
-            liveClient = TikTokLive.newClient(username)
-                    .configure(settings -> {
-                        settings.setPrintToConsole(false);
-                        if (!apiKey.isBlank()) settings.setApiKey(apiKey);
-                    })
-                    .onConnected((client, event) ->
-                            plugin.getLogger().info("Connected directly to TikTok LIVE @" + username + "."))
-                    .onComment((client, event) -> {
-                        if (event.getUser() == null) return;
-                        String tiktokUsername = event.getUser().getName();
-                        String displayName = event.getUser().getProfileName();
-                        String text = cleanText(event.getText());
-                        if (tiktokUsername == null || tiktokUsername.isBlank() || text.isBlank()) return;
+            LiveClient client = liveClient;
+            if (client == null) {
+                client = TikTokLive.newClient(username)
+                        .configure(settings -> {
+                            settings.setPrintToConsole(false);
+                            if (!apiKey.isBlank()) settings.setApiKey(apiKey);
+                        })
+                        .onConnected((live, event) -> {
+                            connected = true;
+                            plugin.getLogger().info("Connected directly to TikTok LIVE @" + username + ".");
+                        })
+                        .onComment((live, event) -> {
+                            if (event.getUser() == null) return;
+                            String tiktokUsername = event.getUser().getName();
+                            String displayName = event.getUser().getProfileName();
+                            String text = cleanText(event.getText());
+                            if (tiktokUsername == null || tiktokUsername.isBlank() || text.isBlank()) return;
 
-                        ChatMessage message = new ChatMessage(
-                                "chat",
-                                "tiktok",
-                                tiktokUsername.replaceFirst("^@", ""),
-                                displayName == null || displayName.isBlank() ? tiktokUsername : displayName,
-                                text
-                        );
-                        plugin.getServer().getScheduler().runTask(
-                                plugin,
-                                () -> messageHandler.accept(message)
-                        );
-                    })
-                    .onDisconnected((client, event) -> scheduleReconnect(client))
-                    .onError((client, event) -> {
-                        Throwable error = event.getException();
-                        String errorType = error == null ? "unknown error" : error.getClass().getSimpleName();
-                        plugin.getLogger().warning("TikTok LIVE reported " + errorType
-                                + "; detailed error text is hidden to protect credentials.");
-                    })
-                    .build();
-
-            connect(liveClient);
+                            ChatMessage message = new ChatMessage(
+                                    "chat",
+                                    "tiktok",
+                                    tiktokUsername.replaceFirst("^@", ""),
+                                    displayName == null || displayName.isBlank() ? tiktokUsername : displayName,
+                                    text
+                            );
+                            plugin.getServer().getScheduler().runTask(
+                                    plugin,
+                                    () -> messageHandler.accept(message)
+                            );
+                        })
+                        .onLiveEnded((live, event) -> onDisconnected())
+                        .onDisconnected((live, event) -> onDisconnected())
+                        .onError((live, event) -> {
+                            Throwable connectionError = event.getException();
+                            String errorType = connectionError == null
+                                    ? "unknown error"
+                                    : connectionError.getClass().getSimpleName();
+                            plugin.getLogger().warning("TikTok LIVE reported " + errorType
+                                    + "; detailed error text is hidden to protect credentials.");
+                        })
+                        .build();
+                liveClient = client;
+            }
+            connect(client);
         } catch (RuntimeException ignored) {
             plugin.getLogger().severe("Could not initialize the TikTok LIVE client.");
+            scheduleStatusCheck();
         }
+    }
+
+    private void onDisconnected() {
+        connected = false;
+        if (!closed) scheduleStatusCheck();
     }
 
     private void connect(LiveClient client) {
@@ -81,23 +133,22 @@ public final class TikTokLiveConnector {
             connecting.set(false);
             if (closed) return;
             if (error != null) {
-                plugin.getLogger().warning("TikTok LIVE connection failed ("
-                        + error.getClass().getSimpleName()
-                        + "); check the LIVE username and signing configuration.");
-                scheduleReconnect(client);
+                connected = false;
+                plugin.getLogger().warning("TikTok LIVE connection failed; checking again in one minute.");
+                scheduleStatusCheck();
             } else {
                 liveClient = connectedClient;
-                reconnectScheduled.set(false);
+                connected = true;
             }
         });
     }
 
-    private void scheduleReconnect(LiveClient client) {
-        if (closed || !reconnectScheduled.compareAndSet(false, true)) return;
+    private void scheduleStatusCheck() {
+        if (closed || !statusCheckScheduled.compareAndSet(false, true)) return;
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            reconnectScheduled.set(false);
-            connect(client);
-        }, 600L);
+            statusCheckScheduled.set(false);
+            checkLiveStatus();
+        }, 1_200L);
     }
 
     private String cleanText(String value) {
@@ -109,6 +160,12 @@ public final class TikTokLiveConnector {
     public void close() {
         closed = true;
         LiveClient current = liveClient;
-        if (current != null) current.disconnect();
+        if (current != null) {
+            try {
+                current.disconnect();
+            } catch (RuntimeException ignored) {
+                // The client may still be starting when Paper disables the plugin.
+            }
+        }
     }
 }
