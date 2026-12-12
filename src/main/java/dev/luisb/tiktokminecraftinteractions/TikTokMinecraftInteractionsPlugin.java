@@ -7,12 +7,17 @@ import dev.luisb.tiktokminecraftinteractions.chat.ChatMessage;
 import dev.luisb.tiktokminecraftinteractions.chat.commands.RegisterCommand;
 import dev.luisb.tiktokminecraftinteractions.data.WhitelistRepository;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -58,7 +63,7 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
             return;
         }
         if ("tiktok".equalsIgnoreCase(message.platform()) && "gift".equals(message.type())) {
-            Bukkit.broadcast(formatTikTokGift(message));
+            announceTikTokGift(message);
             return;
         }
         if (!"chat".equals(message.type()) || message.message().isBlank()) return;
@@ -102,6 +107,32 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
                         .decorate(TextDecoration.BOLD))
                 .append(Component.text(" envió ", NamedTextColor.GRAY))
                 .append(Component.text(message.message(), NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private void announceTikTokGift(ChatMessage message) {
+        Bukkit.broadcast(formatTikTokGift(message));
+
+        String username = safeLabel(message.username(), message.displayName());
+        Title title = Title.title(
+                Component.text("@" + username, NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                Component.text("✦ " + message.message(), NamedTextColor.LIGHT_PURPLE),
+                Title.Times.times(
+                        Duration.ofMillis(200),
+                        Duration.ofSeconds(3),
+                        Duration.ofMillis(500)
+                )
+        );
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.showTitle(title);
+            player.playSound(
+                    player.getLocation(),
+                    Sound.UI_TOAST_CHALLENGE_COMPLETE,
+                    SoundCategory.MASTER,
+                    0.8f,
+                    1.0f
+            );
+        }
     }
 
     private Component formatRestreamChat(ChatMessage message) {
