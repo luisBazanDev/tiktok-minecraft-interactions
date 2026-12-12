@@ -7,11 +7,14 @@ import dev.luisb.tiktokminecraftinteractions.chat.ChatMessage;
 import dev.luisb.tiktokminecraftinteractions.chat.commands.RegisterCommand;
 import dev.luisb.tiktokminecraftinteractions.data.WhitelistRepository;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
@@ -50,6 +53,10 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
     }
 
     private void onIncomingChat(ChatMessage message) {
+        if ("tiktok".equalsIgnoreCase(message.platform()) && "join".equals(message.type())) {
+            Bukkit.broadcast(formatTikTokJoin(message));
+            return;
+        }
         if (!"chat".equals(message.type()) || message.message().isBlank()) return;
 
         if ("tiktok".equalsIgnoreCase(message.platform())
@@ -58,10 +65,38 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
             return;
         }
 
-        String sender = "tiktok".equalsIgnoreCase(message.platform())
-                ? "TikTok @" + safeLabel(message.username(), message.displayName())
-                : safeLabel(message.platform(), "Restream") + " / " + safeLabel(message.displayName(), "usuario");
-        Bukkit.broadcast(Component.text("[" + sender + "] " + message.message()));
+        Bukkit.broadcast("tiktok".equalsIgnoreCase(message.platform())
+                ? formatTikTokChat(message)
+                : formatRestreamChat(message));
+    }
+
+    private Component formatTikTokChat(ChatMessage message) {
+        String username = safeLabel(message.username(), message.displayName());
+        return Component.text("[TK]", NamedTextColor.AQUA)
+                .decorate(TextDecoration.BOLD)
+                .append(Component.text(" @" + username, NamedTextColor.WHITE))
+                .append(Component.text(" › ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(message.message(), NamedTextColor.GRAY));
+    }
+
+    private Component formatTikTokJoin(ChatMessage message) {
+        String username = safeLabel(message.username(), message.displayName());
+        return Component.text("[TK]", NamedTextColor.AQUA)
+                .decorate(TextDecoration.BOLD)
+                .append(Component.text(" + ", NamedTextColor.GREEN))
+                .append(Component.text("@" + username, NamedTextColor.WHITE)
+                        .decorate(TextDecoration.BOLD))
+                .append(Component.text(" se unió al chat", NamedTextColor.GRAY));
+    }
+
+    private Component formatRestreamChat(ChatMessage message) {
+        String platform = safeLabel(message.platform(), "Restream").toUpperCase(Locale.ROOT);
+        String username = safeLabel(message.displayName(), "usuario");
+        return Component.text("[" + platform + "]", NamedTextColor.DARK_AQUA)
+                .decorate(TextDecoration.BOLD)
+                .append(Component.text(" " + username, NamedTextColor.WHITE))
+                .append(Component.text(" › ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(message.message(), NamedTextColor.GRAY));
     }
 
     public boolean isValidMinecraftUsername(String username) {

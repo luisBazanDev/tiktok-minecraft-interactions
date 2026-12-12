@@ -90,17 +90,14 @@ public final class TikTokLiveConnector {
                             String text = cleanText(event.getText());
                             if (tiktokUsername == null || tiktokUsername.isBlank() || text.isBlank()) return;
 
-                            ChatMessage message = new ChatMessage(
-                                    "chat",
-                                    "tiktok",
-                                    tiktokUsername.replaceFirst("^@", ""),
-                                    displayName == null || displayName.isBlank() ? tiktokUsername : displayName,
-                                    text
-                            );
-                            plugin.getServer().getScheduler().runTask(
-                                    plugin,
-                                    () -> messageHandler.accept(message)
-                            );
+                            publishTikTokEvent("chat", tiktokUsername, displayName, text);
+                        })
+                        .onJoin((live, event) -> {
+                            if (event.getUser() == null) return;
+                            String tiktokUsername = event.getUser().getName();
+                            String displayName = event.getUser().getProfileName();
+                            if (tiktokUsername == null || tiktokUsername.isBlank()) return;
+                            publishTikTokEvent("join", tiktokUsername, displayName, "");
                         })
                         .onLiveEnded((live, event) -> onDisconnected())
                         .onDisconnected((live, event) -> onDisconnected())
@@ -125,6 +122,17 @@ public final class TikTokLiveConnector {
     private void onDisconnected() {
         connected = false;
         if (!closed) scheduleStatusCheck();
+    }
+
+    private void publishTikTokEvent(String type, String username, String displayName, String messageText) {
+        ChatMessage message = new ChatMessage(
+                type,
+                "tiktok",
+                username.replaceFirst("^@", ""),
+                displayName == null || displayName.isBlank() ? username : displayName,
+                messageText
+        );
+        plugin.getServer().getScheduler().runTask(plugin, () -> messageHandler.accept(message));
     }
 
     private void connect(LiveClient client) {

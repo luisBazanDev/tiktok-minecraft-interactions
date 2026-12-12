@@ -50,7 +50,9 @@ TikTok puede cambiar su protocolo sin aviso.
 - Un nombre de Minecraft vinculado a otra cuenta no se puede reclamar.
 - El primer registro se anuncia en el chat del juego; los registros se anotan
   en la consola.
-- Los mensajes normales de TikTok y Restream se muestran en Minecraft. Los
+- TikTok aparece compacto como `[TK] @usuario › mensaje`; las entradas al LIVE
+  se anuncian como `[TK] + @usuario se unió al chat`.
+- Los mensajes normales de Restream también se muestran en Minecraft. Los
   comandos de TikTok no se retransmiten.
 
 Los datos se guardan en
