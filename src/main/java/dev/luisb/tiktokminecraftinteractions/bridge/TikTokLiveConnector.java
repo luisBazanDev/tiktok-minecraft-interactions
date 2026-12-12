@@ -99,6 +99,18 @@ public final class TikTokLiveConnector {
                             if (tiktokUsername == null || tiktokUsername.isBlank()) return;
                             publishTikTokEvent("join", tiktokUsername, displayName, "");
                         })
+                        .onGift((live, event) -> {
+                            if (event.getUser() == null || event.getGift() == null) return;
+                            String tiktokUsername = event.getUser().getName();
+                            String displayName = event.getUser().getProfileName();
+                            if (tiktokUsername == null || tiktokUsername.isBlank()) return;
+
+                            String giftName = cleanText(event.getGift().getName());
+                            if (giftName.isBlank()) return;
+                            int count = Math.max(1, event.getCombo());
+                            String giftText = count > 1 ? giftName + " ×" + count : giftName;
+                            publishTikTokEvent("gift", tiktokUsername, displayName, giftText);
+                        })
                         .onLiveEnded((live, event) -> onDisconnected())
                         .onDisconnected((live, event) -> onDisconnected())
                         .onError((live, event) -> {

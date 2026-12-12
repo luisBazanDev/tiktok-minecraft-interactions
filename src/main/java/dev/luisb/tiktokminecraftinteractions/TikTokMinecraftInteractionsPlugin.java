@@ -57,6 +57,10 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
             Bukkit.broadcast(formatTikTokJoin(message));
             return;
         }
+        if ("tiktok".equalsIgnoreCase(message.platform()) && "gift".equals(message.type())) {
+            Bukkit.broadcast(formatTikTokGift(message));
+            return;
+        }
         if (!"chat".equals(message.type()) || message.message().isBlank()) return;
 
         if ("tiktok".equalsIgnoreCase(message.platform())
@@ -87,6 +91,17 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
                 .append(Component.text("@" + username, NamedTextColor.WHITE)
                         .decorate(TextDecoration.BOLD))
                 .append(Component.text(" se unió al chat", NamedTextColor.GRAY));
+    }
+
+    private Component formatTikTokGift(ChatMessage message) {
+        String username = safeLabel(message.username(), message.displayName());
+        return Component.text("[TK]", NamedTextColor.AQUA)
+                .decorate(TextDecoration.BOLD)
+                .append(Component.text(" ✦ ", NamedTextColor.LIGHT_PURPLE))
+                .append(Component.text("@" + username, NamedTextColor.WHITE)
+                        .decorate(TextDecoration.BOLD))
+                .append(Component.text(" envió ", NamedTextColor.GRAY))
+                .append(Component.text(message.message(), NamedTextColor.LIGHT_PURPLE));
     }
 
     private Component formatRestreamChat(ChatMessage message) {

@@ -52,6 +52,8 @@ TikTok puede cambiar su protocolo sin aviso.
   en la consola.
 - TikTok aparece compacto como `[TK] @usuario › mensaje`; las entradas al LIVE
   se anuncian como `[TK] + @usuario se unió al chat`.
+- Los regalos de TikTok se anuncian con el nombre y la cantidad del combo al
+  finalizarlo.
 - Los mensajes normales de Restream también se muestran en Minecraft. Los
   comandos de TikTok no se retransmiten.
 
