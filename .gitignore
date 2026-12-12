@@ -3,4 +3,7 @@ build/
 out/
 .idea/
 *.iml
+.env
+.data/
+ejemplo-proyecto-antiguo/
 
