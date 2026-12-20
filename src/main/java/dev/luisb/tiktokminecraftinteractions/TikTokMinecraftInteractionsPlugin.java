@@ -90,11 +90,9 @@ public final class TikTokMinecraftInteractionsPlugin extends JavaPlugin {
 
     private Component formatTikTokJoin(ChatMessage message) {
         String username = safeLabel(message.username(), message.displayName());
-        return Component.text("[TK]", NamedTextColor.AQUA)
-                .decorate(TextDecoration.BOLD)
-                .append(Component.text(" + ", NamedTextColor.GREEN))
-                .append(Component.text("@" + username, NamedTextColor.WHITE)
-                        .decorate(TextDecoration.BOLD))
+        return Component.text("[TK]", NamedTextColor.GRAY)
+                .append(Component.text(" + ", NamedTextColor.DARK_GREEN))
+                .append(Component.text("@" + username, NamedTextColor.GRAY))
                 .append(Component.text(" se unió al chat", NamedTextColor.GRAY));
     }
 
