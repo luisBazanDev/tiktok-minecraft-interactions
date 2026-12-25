@@ -17,7 +17,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     implementation("com.github.jwdeveloper.TikTok-Live-Java:Client:1.13.1-Release")
     implementation("com.google.code.gson:gson:2.15.0")
 }

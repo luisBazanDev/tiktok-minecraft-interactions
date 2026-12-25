@@ -7,7 +7,7 @@ otros procesos locales.
 ## Requisitos
 
 - JDK 25 o superior
-- Servidor Paper 26.4
+- Servidor Paper 26.3 o superior
 
 ## Compilar e instalar
 
