@@ -2,5 +2,5 @@ name: TikTokMinecraftInteractions
 version: '1.0.0'
 main: dev.luisb.tiktokminecraftinteractions.TikTokMinecraftInteractionsPlugin
 api-version: '26.4'
-description: TikTok chat bridge, Minecraft whitelist registrations, and chat relay.
+description: TikTok LIVE chat bridge for Minecraft.
 

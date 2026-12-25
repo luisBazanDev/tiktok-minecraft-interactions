@@ -2,9 +2,11 @@ package dev.luisb.tiktokminecraftinteractions.bridge;
 
 import dev.luisb.tiktokminecraftinteractions.TikTokMinecraftInteractionsPlugin;
 import dev.luisb.tiktokminecraftinteractions.chat.ChatMessage;
+import io.github.jwdeveloper.tiktok.api.http.LiveHttpClient;
 import io.github.jwdeveloper.tiktok.api.live.LiveClient;
 import io.github.jwdeveloper.tiktok.client.TikTokLive;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -17,6 +19,7 @@ public final class TikTokLiveConnector {
 
     private volatile String username;
     private volatile String apiKey;
+    private volatile LiveHttpClient statusHttpClient;
     private volatile LiveClient liveClient;
     private volatile boolean connected;
     private volatile boolean offlineStatusLogged;
@@ -38,6 +41,7 @@ public final class TikTokLiveConnector {
         }
 
         apiKey = plugin.getConfig().getString("tiktok.api-key", "").trim();
+        statusHttpClient = TikTokLive.requests();
         plugin.getLogger().info("Waiting for TikTok LIVE @" + username + "; checking once per minute.");
         checkLiveStatus();
     }
@@ -45,7 +49,15 @@ public final class TikTokLiveConnector {
     private void checkLiveStatus() {
         if (closed || connected || connecting.get() || !checkingStatus.compareAndSet(false, true)) return;
 
-        TikTokLive.isLiveOnlineAsync(username).whenComplete((online, error) -> {
+        LiveHttpClient httpClient = statusHttpClient;
+        if (httpClient == null) {
+            checkingStatus.set(false);
+            return;
+        }
+
+        CompletableFuture.supplyAsync(
+                () -> httpClient.fetchLiveUserData(username).isLiveOnline()
+        ).whenComplete((online, error) -> {
             checkingStatus.set(false);
             if (closed) return;
 
@@ -80,6 +92,7 @@ public final class TikTokLiveConnector {
                             if (!apiKey.isBlank()) settings.setApiKey(apiKey);
                         })
                         .onConnected((live, event) -> {
+                            if (closed) return;
                             connected = true;
                             plugin.getLogger().info("Connected directly to TikTok LIVE @" + username + ".");
                         })
@@ -151,13 +164,21 @@ public final class TikTokLiveConnector {
         if (closed || !connecting.compareAndSet(false, true)) return;
         client.connectAsync().whenComplete((connectedClient, error) -> {
             connecting.set(false);
-            if (closed) return;
             if (error != null) {
+                if (closed) return;
                 connected = false;
                 plugin.getLogger().warning("TikTok LIVE connection failed; checking again in one minute.");
                 scheduleStatusCheck();
             } else {
                 liveClient = connectedClient;
+                if (closed) {
+                    try {
+                        connectedClient.disconnect();
+                    } catch (RuntimeException ignored) {
+                        // The client may already have been disconnected during plugin shutdown.
+                    }
+                    return;
+                }
                 connected = true;
             }
         });
@@ -179,7 +200,10 @@ public final class TikTokLiveConnector {
 
     public void close() {
         closed = true;
+        connected = false;
         LiveClient current = liveClient;
+        liveClient = null;
+        statusHttpClient = null;
         if (current != null) {
             try {
                 current.disconnect();

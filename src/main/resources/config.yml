@@ -1,10 +1,3 @@
-restream:
-  client-id: ''
-  client-secret: ''
-  access-token: ''
-  refresh-token: ''
-  expires-at: 0
-
 tiktok:
   username: ''
   api-key: ''
